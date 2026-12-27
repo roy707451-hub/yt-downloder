@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>yt Downloader</title>
+<style>
+:root{--bg:#090e1b;--panel:#121b2d;--muted:#9aa8bd;--red:#ef4444;--line:#26344c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -20%,#243452 0,transparent 42%),var(--bg);color:#f8fafc;font:16px system-ui,Arial,sans-serif;min-height:100vh}
+header{max-width:980px;margin:auto;padding:24px 20px;display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border-radius:13px;background:var(--red);display:grid;place-items:center;font-size:22px;font-weight:900}.brand{font-weight:800;font-size:20px}.tag{margin-left:auto;color:#86efac;background:#123326;padding:6px 10px;border-radius:30px;font-size:12px}
+main{max-width:850px;margin:35px auto;padding:0 18px}.hero{text-align:center;margin-bottom:28px}.hero h1{font-size:clamp(30px,6vw,48px);margin:0 0 8px}.hero p{color:var(--muted);margin:0}
+.panel{background:rgba(18,27,45,.94);border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 22px 70px #0005}
+label{display:block;font-size:13px;color:#cbd5e1;margin:0 0 8px}.urlrow{display:flex;gap:10px}
+input,select{width:100%;padding:15px 14px;border-radius:12px;border:1px solid #34445f;background:#0b1322;color:white;font:inherit;outline:none}input:focus,select:focus{border-color:#ef4444}
+button,.download{border:0;border-radius:12px;padding:14px 18px;background:var(--red);color:white;font-weight:750;font-size:15px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:hover,.download:hover{filter:brightness(1.1)}button:disabled{opacity:.5;cursor:not-allowed}
+.hint{color:var(--muted);font-size:12px;line-height:1.5;margin:10px 2px 0}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
+.result{margin-top:20px;display:none}.result.show{display:block}.preview{width:100%;max-height:360px;background:#05080f;border-radius:14px;margin:12px 0;object-fit:contain}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.secondary{background:#293750}.status{color:#fbbf24;font-size:13px;min-height:20px;margin-top:12px}
+.history{margin-top:22px}.historyhead{display:flex;justify-content:space-between;align-items:center}.history h2{font-size:17px}.clear{background:transparent;color:#fca5a5;padding:7px 10px;font-size:12px}.historylist{display:grid;gap:8px}.item{background:#0b1322;border:1px solid var(--line);padding:12px;border-radius:12px;display:flex;gap:10px;align-items:center;min-width:0}.item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:13px;color:#dbeafe}.item small{color:var(--muted)}
+footer{text-align:center;color:#718096;font-size:12px;padding:28px 16px;line-height:1.6}
+@media(max-width:600px){header{padding:18px 16px}main{margin:20px auto}.panel{padding:17px}.urlrow{flex-direction:column}.options{grid-template-columns:1fr}.urlrow button{width:100%}.hero{margin-bottom:20px}}
+</style>
+</head>
+<body>
+<header><div class="logo">▶</div><div class="brand">yt Downloader</div><div class="tag">FREE TOOL</div></header>
+<main>
+<section class="hero"><h1>Download your media</h1><p>Simple, fast and mobile-friendly media downloader</p></section>
+<section class="panel">
+<label for="mediaUrl">Paste a direct media URL</label>
+<div class="urlrow"><input id="mediaUrl" type="url" placeholder="https://example.com/video.mp4" autocomplete="url"><button id="previewBtn">Preview</button></div>
+<p class="hint">Use a direct link to a file you own or are authorized to download (.mp4, .webm, .mp3, .m4a, .ogg). YouTube watch links are not supported.</p>
+<div class="options">
+<div><label for="format">Download format</label><select id="format"><option value="mp4">MP4 Video</option><option value="mp3">MP3 Audio</option><option value="original">Original format</option></select></div>
+<div><label for="quality">Quality (if provided by source)</label><select id="quality"><option value="1080">1080p</option><option value="720">720p</option><option value="source">Original quality</option></select></div>
+</div>
+<div class="status" id="status" role="status"></div>
+<div class="result" id="result"><strong id="fileName">Media preview</strong><video id="video" class="preview" controls playsinline></video><audio id="audio" class="preview" controls style="display:none"></audio>
+<div class="actions"><a id="downloadLink" class="download" href="#" download>⬇ Download file</a><button id="copyBtn" class="secondary">Copy link</button></div>
+<p class="hint" id="formatNote">The selected format must match the actual source file. This browser tool does not convert or re-encode media.</p>
+</div>
+</section>
+<section class="panel history">
+<div class="historyhead"><h2>Recent activity</h2><button class="clear" id="clearHistory">Clear history</button></div>
+<div class="historylist" id="historyList"><small style="color:#9aa8bd">Your recent preview/download links will appear here on this device.</small></div>
+</section>
+</main>
+<footer>Only download content you own or have permission to download. Respect copyright and the source website's terms.<br>History is stored locally in this browser.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const urlInput=$('mediaUrl'), status=$('status'), result=$('result');
+let currentUrl='';
+function isHttp(u){try{let x=new URL(u);return x.protocol==='http:'||x.protocol==='https:'}catch{return false}}
+function isYouTube(u){try{let h=new URL(u).hostname.toLowerCase();return h==='youtube.com'||h.endsWith('.youtube.com')||h==='youtu.be'||h.endsWith('.youtu.be')}catch{return false}}
+function ext(u){try{return new URL(u).pathname.split('.').pop().toLowerCase()}catch{return ''}}
+function showStatus(t){status.textContent=t}
+function historyAdd(u){let a=JSON.parse(localStorage.getItem('ytDHistory')||'[]');a=[u,...a.filter(x=>x!==u)].slice(0,8);localStorage.setItem('ytDHistory',JSON.stringify(a));renderHistory()}
+function renderHistory(){let a=JSON.parse(localStorage.getItem('ytDHistory')||'[]'),box=$('historyList');box.innerHTML='';if(!a.length){box.innerHTML='<small style="color:#9aa8bd">No recent activity.</small>';return}a.forEach(u=>{let d=document.createElement('div');d.className='item';let s=document.createElement('span');s.textContent=u;let b=document.createElement('button');b.className='secondary';b.textContent='Open';b.onclick=()=>{urlInput.value=u;loadPreview()};d.append(s,b);box.append(d)})}
+function loadPreview(){
+ let u=urlInput.value.trim();result.classList.remove('show');$('video').style.display='none';$('audio').style.display='none';
+ if(!u){showStatus('Please paste a media URL.');return}
+ if(!isHttp(u)){showStatus('Please enter a valid http or https URL.');return}
+ if(isYouTube(u)){showStatus('YouTube watch URLs are not supported. Use an authorized direct media-file URL instead.');return}
+ let e=ext(u), videoExt=['mp4','webm','ogv','ogg'],audioExt=['mp3','m4a','aac','wav','oga'];
+ if(!videoExt.includes(e)&&!audioExt.includes(e)){showStatus('This does not look like a direct supported media-file URL.');return}
+ currentUrl=u;$('fileName').textContent='Preview: '+decodeURIComponent(u.split('/').pop().split('?')[0]);
+ let isVideo=videoExt.includes(e), el=isVideo?$('video'):$('audio');el.src=u;el.style.display='block';
+ el.onerror=()=>showStatus('Preview failed. The host may block browser access or the URL may not be a direct media file.');
+ $('downloadLink').href=u;$('downloadLink').download=decodeURIComponent(u.split('/').pop().split('?')[0])||('media.'+e);
+ $('downloadLink').onclick=()=>historyAdd(u);
+ let chosen=$('format').value;
+ if((chosen==='mp4'&&!isVideo)||(chosen==='mp3'&&!audioExt.includes(e))){
+   $('formatNote').textContent='The source is '+e.toUpperCase()+'. Choose Original format. This tool cannot convert MP4 to MP3 or change resolution.';
+ }else{$('formatNote').textContent='The file is served in its original format and quality. 720p/1080p can only be selected if the source provides separate direct links.'}
+ result.classList.add('show');showStatus('Media link recognized. Preview availability depends on the source host.');historyAdd(u);
+}
+$('previewBtn').addEventListener('click',loadPreview);
+$('downloadLink').addEventListener('click',()=>{if(currentUrl)historyAdd(currentUrl)});
+$('copyBtn').onclick=async()=>{if(!currentUrl)return;try{await navigator.clipboard.writeText(currentUrl);showStatus('Link copied.')}catch{showStatus('Could not copy link in this browser.')}};
+$('clearHistory').onclick=()=>{localStorage.removeItem('ytDHistory');renderHistory()};
+renderHistory();
+</script>
+</body></html>
